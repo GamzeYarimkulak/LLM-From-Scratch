@@ -1,70 +1,125 @@
+import os
+
+import torch
 import gradio as gr
-from huggingface_hub import InferenceClient
+
+import v1.master_model as master_model
+import v1.master_tokenizer as master_tokenizer
+
+model,tokenizer,model_status =None,None,"Not loaded"
+
+def load_model(custom_model_path=None):
+  try:
+    m_tokenizer = master_tokenizer.MasterTokenizer("v1/tokenizer.json")
+    print("Tokenizer loaded successfully, vocab_size:{len(m_tokenizer.vocab)}")
+
+    context_length = 19
+    vocab_size = 88  # Checkpoint'teki vocab size ile uyumlu
+    embedding_dim = 4
+    num_heads = 2
+    num_layers = 3
+
+    model = master_model.MasterModel(vocab_size,embedding_dim,context_length,num_layers)
+    if custom_model_path and os.path.exists(custom_model_path):
+        model.load_state_dict(torch.load(custom_model_path))
+    else:
+        model.load_state_dict(torch.load("v1/m_model.pth"))
+    
+    model.eval()
+    print(f"Model loaded successfully, vocab_size {len(m_tokenizer.vocab)}")
+    return model,m_tokenizer,"model loaded successfully"
+  except Exception as e:
+    print(f"Error loading model: {e}")
+    return None,None,"Error loading model"
+
+try:
+    model,tokenizer,model_status = load_model()
+except Exception as e:
+    print(f"Error loading model: {e}")
+    model,tokenizer,model_status = None,None,"Error loading model"
+
+print(model_status)
+
+if model is not None:
+    print("Model loaded successfully")
+
+def chat_with_model(message,chat_history,max_new_tokens):
+    try:
+        tokens = tokenizer.encode(message)
+        if len(tokens) > 25:
+            tokens = tokens[-25:]
+
+        with torch.no_grad():
+            actual_max_tokens = min(max_new_tokens,32 -len(tokens))
+            generated_tokens = model.generate(torch.tensor([tokens]),actual_max_tokens)
+
+        response = tokenizer.decode(generated_tokens)
+
+        original_response = tokenizer.decode(generated_tokens)
+        if response.startswith(original_message):
+            response = response[len(original_message):]
+
+        if len(response) <=0:
+            response = "I'm sorry, I don't know the answer to that question."
+
+        chat_history.append((message,response))
+        return chat_history,response
+    except Exception as e:
+        print(f"Error in chat_with_model: {e}")
+        return chat_history,"Error in chat_with_model"
+       
 
 
-def respond(
-    message,
-    history: list[dict[str, str]],
-    system_message,
-    max_tokens,
-    temperature,
-    top_p,
-    hf_token: gr.OAuthToken,
-):
-    """
-    For more information on `huggingface_hub` Inference API support, please check the docs: https://huggingface.co/docs/huggingface_hub/v0.22.2/en/guides/inference
-    """
-    client = InferenceClient(token=hf_token.token, model="openai/gpt-oss-20b")
 
-    messages = [{"role": "system", "content": system_message}]
+with gr.Blocks(title = "Master Model Chat") as demo:
+    gr.Markdown("# Master Model Chat")
+    gr.Markdown("Chat with a custom transformer langauge model built from scracth!This model specializers in geographical knowledeg")
 
-    messages.extend(history)
+    chatbot = gr.Chatbot(height=400)
+    msg = gr.Textbox(placeholder="Enter your prompt here...",label="Message")
+    
+    with gr.Row():
+        send = gr.Button("Send",variant="primary")
+        clear = gr.Button("Clear")
 
-    messages.append({"role": "user", "content": message})
+    max_new_tokens = gr.Slider(
+        minimum=1,
+        maximum=30,
+        value=20,
+        step=1,
+        label="Max New Tokens",
+        info="The maximum number of new tokens to generate"
+    )
 
-    response = ""
+    gr.Markdown("## Load Custom Model")
+    with gr.Row():
+        custom_model_path = gr.Textbox(
+            placeholder="https://github.com/malibayram/llm-from-scratch/blob/main/u_model_4000.pth",
+            label="Custom Model URL",
+            scale=4
+            )
+        load_url_button = gr.Button("Load Custom Model",variant="primary",scale=1)
 
-    for message in client.chat_completion(
-        messages,
-        max_tokens=max_tokens,
-        stream=True,
-        temperature=temperature,
-        top_p=top_p,
-    ):
-        choices = message.choices
-        token = ""
-        if len(choices) and choices[0].delta.content:
-            token = choices[0].delta.content
+    with gr.Row():
+        model_file = gr.File(
+            label="Custom Model File",
+            file_types=[".pth",".pt",".pkl",".ckpt",".bin"],
+            )
+        load__file_button = gr.Button("Load Custom Model",variant="primary")
 
-        response += token
-        yield response
+    status = gr.Textbox(
+        label="Status",
+        value=model_status,
+        interactive=False,
+        )
 
+    def send_message(message,chat_history,max_new_tokens):
+        if not message.strip():
+            return chat_history,""
 
-"""
-For information on how to customize the ChatInterface, peruse the gradio docs: https://www.gradio.app/docs/chatinterface
-"""
-chatbot = gr.ChatInterface(
-    respond,
-    type="messages",
-    additional_inputs=[
-        gr.Textbox(value="You are a friendly Chatbot.", label="System message"),
-        gr.Slider(minimum=1, maximum=2048, value=512, step=1, label="Max new tokens"),
-        gr.Slider(minimum=0.1, maximum=4.0, value=0.7, step=0.1, label="Temperature"),
-        gr.Slider(
-            minimum=0.1,
-            maximum=1.0,
-            value=0.95,
-            step=0.05,
-            label="Top-p (nucleus sampling)",
-        ),
-    ],
-)
-
-with gr.Blocks() as demo:
-    with gr.Sidebar():
-        gr.LoginButton()
-    chatbot.render()
+        return chat_with_model(message,chat_history,max_new_tokens)
 
 
 if __name__ == "__main__":
-    demo.launch()
+    demo.launch(share=True)
+        

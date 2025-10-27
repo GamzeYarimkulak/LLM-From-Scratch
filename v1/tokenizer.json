@@ -1,0 +1,106 @@
+ {
+        "<unk>": 0,
+        "<pad>": 1,
+        "<bos>": 2,
+        "<eos>": 3,
+  
+        "merhaba": 4,
+        "dünya": 5,
+        "bu": 6,
+        "bir": 7,
+        "test": 8,
+        "cümlesidir": 9,
+  
+        "kedi": 10,
+        "köpeği": 11,
+        "kovaladı": 12,
+        "köpek": 13,
+        "kaçtı": 14,
+  
+        "the": 15,
+        "cat": 16,
+        "chased": 17,
+        "dog": 18,
+        "across": 19,
+        "street": 20,
+  
+        "paris": 21,
+        "is": 22,
+        "capital": 23,
+        "of": 24,
+        "france": 25,
+  
+        "turkiye": 26,
+        "nin": 27,
+        "başkenti": 28,
+        "ankara": 29,
+        "dır": 30,
+  
+        "bilim": 31,
+        "insanları": 32,
+        "evreni": 33,
+        "anlamaya": 34,
+        "çalışıyor": 35,
+  
+        "mathematics": 36,
+        "language": 37,
+        "nature": 38,
+  
+        "technology": 39,
+        "evolves": 40,
+        "rapidly": 41,
+        "every": 42,
+        "year": 43,
+  
+        "kitap": 44,
+        "okumak": 45,
+        "insanın": 46,
+        "hayal": 47,
+        "gücünü": 48,
+        "geliştirir": 49,
+  
+        "artificial": 50,
+        "intelligence": 51,
+        "changes": 52,
+        "future": 53,
+  
+     
+        "in": 55,
+        "map": 56,
+        "are": 57,
+        "colored": 58,
+        "by": 59,
+        "population": 60,
+  
+        "it": 61,
+        "s": 62,
+        "a": 63,
+        "simple": 64,
+        "tokenizer": 65,
+        "demo": 66,
+        "for": 67,
+        "and": 68,
+        "words": 69,
+  
+        "while": 70,
+        "some": 71,
+        "tokens": 72,
+        "others": 73,
+        "subwords": 74,
+  
+        "history": 75,
+        "culture": 76,
+        "science": 77,
+        "art": 78,
+        "important": 79,
+  
+        "this": 80,
+        "line": 81,
+        "here": 82,
+        "to": 83,
+        "include": 84,
+        "together": 85,
+  
+        "tates": 86,
+        " ": 87
+}

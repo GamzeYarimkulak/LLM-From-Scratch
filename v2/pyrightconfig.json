@@ -1,0 +1,11 @@
+{
+    "include": ["."],
+    "exclude": [
+      "**/__pycache__/**",
+      "**/.*/**",
+      "**/node_modules/**",
+      "**/site-packages/**"
+    ],
+    "typeCheckingMode": "basic"
+  }
+  

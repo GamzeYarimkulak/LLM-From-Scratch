@@ -1,0 +1,16 @@
+how merhaba dünya bu bir test cümlesidir
+kedi köpeği kovaladı köpek kaçtı
+the cat chased the dog across the street
+paris is the capital of france
+turkiye nin başkenti ankara dır
+bilim insanları evreni anlamaya çalışıyor
+mathematics is the language of nature
+technology evolves rapidly every year
+kitap okumak insanın hayal gücünü geliştirir
+artificial intelligence changes the future
+the states in the map are colored by population
+it s a simple tokenizer demo for states and words
+while some tokens are words others are subwords
+history culture science and art are important
+this line is here to include s and tates together
+the capital of the united states
