@@ -43,9 +43,19 @@ class MasterEmbedding(nn.Module):
         tok_emb = self.tok(x)
         
         # Position embeddings
-        seq_len = x.shape[1]
-        positions = torch.arange(seq_len, device=x.device)
-        pos_emb = self.pos(positions)
+        # Input'un shape'ini kontrol et - 1D veya 2D olabilir
+        if len(x.shape) == 1:
+            # 1D input: (seq_len,)
+            seq_len = x.shape[0]
+            positions = torch.arange(seq_len, device=x.device)
+            pos_emb = self.pos(positions)
+        else:
+            # 2D input: (batch, seq_len)
+            seq_len = x.shape[1]
+            positions = torch.arange(seq_len, device=x.device)
+            pos_emb = self.pos(positions)
+            # Position embedding'i broadcast et (batch, seq_len, embed_dim)
+            pos_emb = pos_emb.unsqueeze(0).expand(tok_emb.shape[0], -1, -1)
         
         # Combine token and position embeddings
         return tok_emb + pos_emb

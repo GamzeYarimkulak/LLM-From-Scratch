@@ -3,18 +3,41 @@ import torch
 
 class MasterTokenizer:
     def __init__(self, vocab_file):
-        # UTF-8 ile oku (Türkçe karakterler için güvenli)
+        
         with open(vocab_file, "r", encoding="utf-8") as f:
             self.vocab = json.load(f)
         self.reverse_vocab = {v: k for k, v in self.vocab.items()}
         
-        # SÜPER HIZLI: Tam kelime eşleşmeleri için ayrı set
+        # Vocab size'ı maksimum token ID + 1 olarak hesapla
+        if self.vocab:
+            self.vocab_size = max(self.vocab.values()) + 1
+        else:
+            self.vocab_size = 0
+        
         self.word_tokens = {k: v for k, v in self.vocab.items() if len(k.split()) == 1 and ' ' not in k}
         self.unk_token = self.vocab.get("<unk>", 0)
         self.space_token = self.vocab.get(" ", None)
+        self.pad_token = self.vocab.get("<pad>", 0)
+
+
+    def encode_batch(self, texts, context_length ):
+        sentences_tokens =[]
+        # Pad token'ı güvenli bir şekilde al
+        pad_token = self.vocab.get("<pad>", 0)
+        
+        for text in texts:
+            tokens = self.encode(text).tolist()
+            if len(tokens) > context_length:
+                tokens = tokens[:context_length]
+            else:
+                tokens = tokens + [pad_token] * (context_length - len(tokens))
+
+            sentences_tokens.append(tokens)
+            
+        return torch.tensor(sentences_tokens, dtype=torch.long)
 
     def encode(self, text):
-        """SÜPER HIZLI: Sadece tam kelime eşleşmeleri"""
+   
         tokens = []
         words = text.split()
         
@@ -30,7 +53,7 @@ class MasterTokenizer:
             if word_idx < len(words) - 1 and self.space_token is not None:
                 tokens.append(self.space_token)
                 
-        return torch.tensor(tokens)
+        return torch.tensor(tokens, dtype=torch.long)
 
 
     def tokenize(self, text):

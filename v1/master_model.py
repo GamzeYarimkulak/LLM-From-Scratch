@@ -1,9 +1,9 @@
 import torch
 import torch.nn as nn
 
-from .master_decoder_block import MasterDecoderBlock
-from .master_norm import MasterLayerNorm
-from .master_embedding import MasterEmbedding    
+from master_decoder_block import MasterDecoderBlock
+from master_norm import MasterLayerNorm
+from master_embedding import MasterEmbedding    
 def get_rotary_position_encoding(input: torch.Tensor, base=1000, device="cpu"):
     # Input shape'ini kontrol et
     if len(input.shape) == 3:
@@ -59,38 +59,133 @@ class MasterModel(nn.Module):
 
     
     def forward(self,x):
-        x =self.embedding(x) #dictionary meaning of the tokens(words)
-        x =self.get_pos(x) #meaning of the tokens in the sentence according to their position
+        x = self.embedding(x) #dictionary meaning of the tokens(words)
+        # Input tensor'ın device'ını kullan
+        x = self.get_pos(x, device=x.device) #meaning of the tokens in the sentence according to their position
         for layer in self.layers:
             x = layer(x)
         x = self.lm_head(x)  # vocab_size'a dönüştür
         return x
 
-    def generate(self, x: torch.Tensor, max_new_tokens: int) -> torch.Tensor:
-        tokens = x.detach().cpu().numpy().tolist()
+    def generate(self,
+                x: torch.Tensor,
+                max_new_tokens: int,
+                temperature: float = 1.0,
+                top_k: int = None,
+                top_p: float = 1.0,
+                ) -> torch.Tensor:
+        """
+        Text generation fonksiyonu - her çalıştırmada farklı sonuçlar üretir
+        
+        Args:
+            x: Input token tensor (1D veya 2D)
+            max_new_tokens: Üretilecek maksimum yeni token sayısı
+            temperature: Sampling sıcaklığı (1.0 = normal, >1.0 = daha çeşitli, <1.0 = daha deterministik)
+            top_k: Sadece en yüksek k logits'ten seçim yap (None = tüm logits)
+            top_p: Nucleus sampling - kümülatif olasılığı top_p'ye ulaşan token'ları kullan (0.0-1.0)
+        
+        Returns:
+            Generated token tensor
+        """
+        # Model'in device'ını al (parametrelerin bulunduğu device)
+        device = next(self.parameters()).device
+        
+        # Input'u listeye çevir
+        if len(x.shape) == 2:
+            tokens = x[0].tolist()
+        else:
+            tokens = x.tolist()
+        
+        # x'i tensor olarak başlat (loop içinde güncellenecek)
+        x = torch.tensor(tokens, dtype=torch.long)
 
         for _ in range(max_new_tokens):
-            # Son token'ı al
-            current_input = torch.tensor([tokens], dtype=torch.long)
-            out = self.forward(current_input)
+            # x'i batch dimension ekleyip model'in device'ına taşı
+            x = x.unsqueeze(0).to(device)
             
-            # Son token'ın logits'ini al (3D tensor'dan)
-            if len(out.shape) == 3:
-                last_logits = out[0, -1, :]  # (batch=0, son_token, vocab_size)
+            # Forward pass
+            out = self.forward(x)
+            
+            # Batch dimension'ı kaldır
+            out = out.squeeze(0)
+            
+            # Son token'ın logits'ini al
+            last_logits = out[-1]
+            
+            # Top-k filtering: Sadece en yüksek k logits'i kullan
+            if top_k is not None and top_k > 0:
+                # En yüksek k logits'i bul, diğerlerini -inf yap
+                top_k_logits, top_k_indices = torch.topk(last_logits, k=min(top_k, last_logits.size(-1)))
+                # Yeni bir tensor oluştur, sadece top-k logits'i tut
+                filtered_logits = torch.full_like(last_logits, float('-inf'))
+                filtered_logits.scatter_(-1, top_k_indices, top_k_logits)
+                last_logits = filtered_logits
+            
+            # Top-p filtering (Nucleus Sampling): Kümülatif olasılığı top_p'ye ulaşan token'ları kullan
+            if top_p > 0.0 and top_p < 1.0:
+                # Logits'leri olasılıklara çevir
+                probs = torch.softmax(last_logits, dim=-1)
+                # Olasılıkları ve indeksleri büyükten küçüğe sırala
+                sorted_probs, sorted_indices = torch.sort(probs, descending=True)
+                # Kümülatif toplamı hesapla
+                cumulative_probs = torch.cumsum(sorted_probs, dim=-1)
+                
+                # top_p eşiğini aşan token'ları belirle
+                # Eşiği aşan ilk token'ı da dahil etmek için maskeyi ayarla
+                sorted_indices_to_remove = cumulative_probs > top_p
+                # Eşiği aşan ilk token'ı korumak için maskeyi bir sağa kaydır
+                sorted_indices_to_remove[..., 1:] = sorted_indices_to_remove[..., :-1].clone()
+                sorted_indices_to_remove[..., 0] = False
+                
+                # Kaldırılacak token'ların logits'lerini -inf yap
+                sorted_logits = torch.gather(last_logits, -1, sorted_indices)
+                sorted_logits[sorted_indices_to_remove] = float('-inf')
+                
+                # Filtrelenmiş logits'leri orijinal konumlarına geri koy
+                filtered_logits = torch.full_like(last_logits, float('-inf'))
+                filtered_logits.scatter_(-1, sorted_indices, sorted_logits)
+                last_logits = filtered_logits
+            
+            # Temperature kontrolü ve sampling
+            if temperature <= 0:
+                # Temperature 0 veya negatif ise direkt argmax (en yüksek olasılıklı token)
+                argmax_result = torch.argmax(last_logits)
+                max_index = argmax_result.item() if argmax_result.numel() == 1 else int(argmax_result)
+            elif temperature < 0.01:
+                # Çok düşük temperature (< 0.01) - numeric stability için direkt argmax
+                argmax_result = torch.argmax(last_logits)
+                max_index = argmax_result.item() if argmax_result.numel() == 1 else int(argmax_result)
+            elif temperature != 1.0:
+                # Temperature scaling uygula
+                adjusted_outs = last_logits / temperature
+                # Softmax uygula - probability distribution oluştur
+                probs = torch.softmax(adjusted_outs, dim=-1)
+                # Probability distribution'dan sample al
+                sample = torch.multinomial(probs, 1)
+                # Ensure sample is a single element tensor before calling .item()
+                if sample.numel() == 1:
+                    max_index = sample.item()
+                else:
+                    max_index = sample[0].item() if len(sample) > 0 else 0
             else:
-                last_logits = out[-1, :]  # 2D tensor ise
+                # Temperature 1.0 ise direkt softmax uygula
+                probs = torch.softmax(last_logits, dim=-1)
+                # Probability distribution'dan sample al
+                sample = torch.multinomial(probs, 1)
+                # Ensure sample is a single element tensor before calling .item()
+                if sample.numel() == 1:
+                    max_index = sample.item()
+                else:
+                    max_index = sample[0].item() if len(sample) > 0 else 0
             
-            # Softmax uygula
-            probs = torch.softmax(last_logits, dim=-1)
-            
-            # En yüksek olasılıklı token'ı seç
-            _, max_index = torch.max(probs, dim=-1)
-            next_token = max_index.item()
-            
-            tokens.append(next_token)
+            # Yeni token'ı ekle
+            tokens.append(max_index)
             
             # EOS token (61) veya maksimum uzunluk kontrolü
-            if next_token == 61 or len(tokens) > 30:
+            if max_index == 61 or len(tokens) > 32:
                 break
+            
+            # x'i yeni token'larla güncelle (bir sonraki iterasyon için)
+            x = torch.tensor(tokens, dtype=torch.long)
                 
         return torch.tensor([tokens], dtype=torch.long)
