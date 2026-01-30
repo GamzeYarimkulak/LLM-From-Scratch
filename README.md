@@ -230,23 +230,23 @@ Kümülatif olasılık eşiği. Top-k'den daha akıllı bir yöntem.
 
 ## V1 vs V2: Hangisini Kullanmalı?
 
-### V1 (Önerilen) ⭐
+### V1 (Önerilen) 
 
 **Ne zaman kullanılır**: Gerçek uygulamalar, en iyi kalite, production
 
-- ✅ Gelişmiş sampling stratejileri (temperature, top-k, top-p)
-- ✅ Daha iyi metin üretimi kalitesi
-- ✅ Production-ready kod
-- ✅ Tam özellik seti
+-  Gelişmiş sampling stratejileri (temperature, top-k, top-p)
+-  Daha iyi metin üretimi kalitesi
+-  Production-ready kod
+-  Tam özellik seti
 
 ### V2
 
 **Ne zaman kullanılır**: Öğrenme amaçlı, basit kod, başlangıç seviyesi
 
-- ✅ Daha basit implementasyon
-- ✅ Daha açık device kontrolü
-- ✅ Başlangıç için daha anlaşılır
-- ⚠️ Sadece temel argmax sampling
+-  Daha basit implementasyon
+-  Daha açık device kontrolü
+-  Başlangıç için daha anlaşılır
+-  Sadece temel argmax sampling
 
 Detaylı karşılaştırma için `V1_V2_DIFFERENCES.md` dosyasına bakabilirsiniz.
 
@@ -413,15 +413,6 @@ docker build -t llm-from-scratch .
 docker run -p 7860:7860 llm-from-scratch
 ```
 
-## Katkıda Bulunma
-
-Katkılarınızı bekliyoruz! Şunları yapabilirsiniz:
-
-- 🐛 Bug bildirimi
-- 💡 Özellik önerileri
-- 🔧 Pull request'ler
-- 📚 Dokümantasyon iyileştirmeleri
-- ⭐ Repo'yu yıldızlamak
 
 ## Lisans
 
@@ -446,4 +437,3 @@ Sorularınız mı var? GitHub'da issue açabilirsiniz veya doğrudan iletişime 
 
 ---
 
-**Not**: Bu proje eğitim amaçlıdır. Gerçek uygulamalar için daha büyük modeller ve daha fazla veri gerekir, ama temel mantık burada anlatılanlarla aynıdır.
